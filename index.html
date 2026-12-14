@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Little Night for Nahya ♡</title>
+
+    <script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        body {
+            overflow: hidden;
+            background: #090910;
+            color: #f2ddc5;
+            font-family: Georgia, serif;
+        }
+
+        canvas {
+            display: block
+        }
+
+        #intro {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            text-align: center;
+            background: radial-gradient(ellipse, #46303b, #17131d 55%, #080810);
+            transition: opacity 1.5s;
+        }
+
+        #intro h1 {
+            font-size: clamp(42px, 9vw, 82px);
+            font-weight: normal;
+            letter-spacing: 5px;
+            color: #f1d0a9;
+            text-shadow: 0 0 35px #b77e77;
+        }
+
+        #intro p {
+            margin-top: 18px;
+            font-size: 10px;
+            letter-spacing: 4px
+        }
+
+        #enter {
+            margin-top: 38px;
+            padding: 15px 34px;
+            background: transparent;
+            border: 1px solid #c39b72;
+            color: #f1d0a9;
+            letter-spacing: 3px;
+        }
+
+        #sound {
+            position: fixed;
+            right: 16px;
+            top: 16px;
+            z-index: 5;
+            padding: 11px 15px;
+            background: #211923;
+            color: #efd5b5;
+            border: 1px solid #947358;
+        }
+
+        #message {
+            position: fixed;
+            top: 12%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: 1.5s;
+            z-index: 4;
+        }
+
+        #message h2 {
+            font-size: clamp(30px, 6vw, 54px);
+            font-weight: normal;
+            color: #f0cba1;
+            text-shadow: 0 0 25px #a76c70;
+        }
+
+        #message p {
+            font-size: 14px;
+            margin-top: 16px;
+            line-height: 1.8
+        }
+
+        #hint {
+            position: fixed;
+            bottom: 25px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 10px;
+            letter-spacing: 3px;
+            z-index: 4;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 65px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            opacity: 0;
+            transition: .3s;
+            font-size: 13px;
+            letter-spacing: 2px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="intro">
+        <h1>For Nahya</h1>
+        <p>A LITTLE SURPRISE IS WAITING INSIDE</p>
+        <button id="enter">OPEN THE DOOR</button>
+    </div>
+
+    <button id="sound">♫ MUSIC: OFF</button>
+
+    <div id="message">
+        <h2>Happy Birthday, Nahya</h2>
+        <p>
+            Yahahha tambah tuekk, jok lali tukokno egim aku
+        </p>
+    </div>
+
+    <div id="hint">MAKE A WISH · CLICK THE CAKE</div>
+    <div id="toast"></div>
+
+    <!-- AUDIO MEONG: SUMBER ONLINE, TIDAK PERLU FILE TERPISAH -->
+    <audio id="meowAudio" src="https://sfxmint.com/dl/animal-cat-meow-46.mp3" preload="auto">
+    </audio>
+
+    <script type="module">
+        import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+        // =============================
+        // SCENE
+        // =============================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x080910);
+        scene.fog = new THREE.Fog(0x080910, 17, 35);
+
+        const camera = new THREE.PerspectiveCamera(
+            48, innerWidth / innerHeight, .1, 100
+        );
+        camera.position.set(0, 4.3, 13.5);
+        camera.lookAt(0, 2.1, -.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.body.appendChild(renderer.domElement);
+
+        // =============================
+        // MATERIALS & HELPERS
+        // =============================
+        const mat = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({
+            color: c, roughness: r, metalness: m
+        });
+
+        const wall = mat(0x191820);
+        const floor = mat(0x30252a);
+        const wood = mat(0x604334);
+        const darkWood = mat(0x392a2a);
+        const gold = mat(0xb18b5d, .35, .5);
+        const cream = mat(0xe8d9bd);
+        const pink = mat(0xa66a78);
+        const red = mat(0x87384c);
+        const green = mat(0x455c42);
+        const sofaMat = mat(0x42343d);
+
+        function box(w, h, d, m, x, y, z) {
+            const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+            o.position.set(x, y, z);
+            o.castShadow = true;
+            o.receiveShadow = true;
+            scene.add(o);
+            return o;
+        }
+
+        function cyl(rt, rb, h, m, x, y, z, n = 32) {
+            const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, n), m);
+            o.position.set(x, y, z);
+            o.castShadow = true;
+            o.receiveShadow = true;
+            scene.add(o);
+            return o;
+        }
+
+        function ball(r, m, x, y, z) {
+            const o = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), m);
+            o.position.set(x, y, z);
+            o.castShadow = true;
+            scene.add(o);
+            return o;
+        }
+
+        // =============================
+        // LIGHTING
+        // =============================
+        scene.add(new THREE.AmbientLight(0xffd8b5, .65));
+
+        const main = new THREE.PointLight(0xffa85e, 100, 23);
+        main.position.set(-4, 5, 4);
+        main.castShadow = true;
+        scene.add(main);
+
+        const back = new THREE.PointLight(0x8c91c9, 35, 20);
+        back.position.set(4, 4, -5);
+        scene.add(back);
+
+        const tableLight = new THREE.PointLight(0xffb56c, 20, 7);
+        tableLight.position.set(0, 3, 2);
+        scene.add(tableLight);
+
+        // =============================
+        // ROOM
+        // =============================
+        box(18, .25, 19, floor, 0, -.15, 0);
+        box(18, 8, .25, wall, 0, 4, -7);
+        box(.25, 8, 19, wall, -9, 4, 0);
+        box(.25, 8, 19, wall, 9, 4, 0);
+        box(18, .15, 19, darkWood, 0, 8, 0);
+
+        // WINDOW
+        box(3.7, 3.2, .12, mat(0x111522), -4, 3.9, -6.82);
+        box(3.35, 2.85, .05, mat(0x17243a), -4, 3.9, -6.72);
+
+        for (const x of [-5.65, -2.35])
+            box(.07, 3, .1, gold, x, 3.9, -6.62);
+
+        for (const y of [2.45, 5.35])
+            box(3.35, .07, .1, gold, -4, y, -6.62);
+
+        box(.06, 2.9, .1, gold, -4, 3.9, -6.6);
+        box(3.3, .06, .1, gold, -4, 3.9, -6.6);
+
+        ball(.42, mat(0xe5dcc8), -4.9, 4.6, -6.48);
+
+        const moonLight = new THREE.PointLight(0xc9d8ff, 4, 4);
+        moonLight.position.set(-4.9, 4.6, -6);
+        scene.add(moonLight);
+
+        for (let i = 0; i < 40; i++) {
+            ball(.025, mat(0xe2d5bd),
+                -5.5 + Math.random() * 3,
+                2.7 + Math.random() * 2.5, -6.48);
+        }
+
+        // CURTAINS
+        box(.5, 3.6, .2, mat(0x392631), -5.95, 3.9, -6.35);
+        box(.5, 3.6, .2, mat(0x392631), -2.05, 3.9, -6.35);
+
+        // WALL ART
+        box(1.8, 2.1, .12, gold, 3.6, 4.2, -6.7);
+        box(1.55, 1.85, .05, mat(0x25212b), 3.6, 4.2, -6.6);
+        ball(.38, mat(0xb68b70), 3.6, 4.2, -6.5);
+
+        // WALL LAMPS
+        for (const x of [-7.8, 7.8]) {
+            ball(.13, mat(0xffd5a0), x, 4, -4);
+            const l = new THREE.PointLight(0xffbb79, 22, 5);
+            l.position.set(x, 4, -4);
+            scene.add(l);
+        }
+
+        // CEILING LAMP
+        cyl(.035, .035, 1.1, gold, 0, 7, 0);
+        const lamp = ball(.25, mat(0xffd9a5), 0, 6.4, 0);
+        lamp.material.emissive = new THREE.Color(0xffa74c);
+        lamp.material.emissiveIntensity = 1;
+
+        // =============================
+        // RUG & SOFA
+        // =============================
+        const rug = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.6, 3.6, .07, 64),
+            mat(0x503641)
+        );
+        rug.position.set(0, .01, 1.2);
+        rug.scale.z = .72;
+        scene.add(rug);
+
+        box(4.6, .8, 1.25, sofaMat, 2.8, .55, -2.8);
+        box(4.6, 1.3, .35, sofaMat, 2.8, 1.15, -3.4);
+
+        for (const x of [.85, 1.85, 2.85, 3.85])
+            box(.95, .75, .88, mat(0x51404a), x, .92, -2.8);
+
+        for (const x of [1, 4.6])
+            box(.18, .4, .18, darkWood, x, .2, -2.8);
+
+        const pillow1 = box(.8, .75, .24, mat(0x916473), 1.5, 1.35, -2.65);
+        pillow1.rotation.z = -.12;
+
+        const pillow2 = box(.8, .75, .24, mat(0x9b8065), 3.9, 1.35, -2.65);
+        pillow2.rotation.z = .12;
+
+        // =============================
+        // TABLE
+        // =============================
+        box(4.5, .16, 2.7, wood, 0, 1.2, 1.3);
+
+        for (const x of [-1.85, 1.85]) {
+            for (const z of [.35, 2.25]) {
+                box(.14, 1.15, .14, darkWood, x, .58, z);
+            }
+        }
+
+        // =============================
+        // BIRTHDAY CAKE
+        // =============================
+        const cake = new THREE.Group();
+        scene.add(cake);
+        cake.position.set(-.15, 1.3, 1.2);
+
+        function cakeLayer(rt, h, m, y) {
+            const o = new THREE.Mesh(
+                new THREE.CylinderGeometry(rt, rt, h, 48), m
+            );
+            o.position.y = y;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            cake.add(o);
+        }
+
+        cakeLayer(.92, .14, gold, .1);
+        cakeLayer(.82, .7, cream, .52);
+        cakeLayer(.84, .12, pink, .93);
+        cakeLayer(.63, .55, cream, 1.28);
+        cakeLayer(.65, .1, red, 1.61);
+
+        for (let i = 0; i < 14; i++) {
+            const a = i / 14 * Math.PI * 2;
+            const b = ball(.055, mat(0xb34d64),
+                Math.cos(a) * .72, .82, Math.sin(a) * .72);
+            cake.add(b);
+        }
+
+        const flames = [];
+
+        for (let i = 0; i < 5; i++) {
+            const a = i / 5 * Math.PI * 2;
+            const x = Math.cos(a) * .32;
+            const z = Math.sin(a) * .32;
+
+            const candle = cyl(.035, .035, .36, cream, x, 1.87, z, 12);
+            cake.add(candle);
+
+            const flame = new THREE.Mesh(
+                new THREE.SphereGeometry(.07, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xffb347 })
+            );
+            flame.position.set(x, 2.09, z);
+            flame.scale.set(.7, 1.5, .7);
+            cake.add(flame);
+            flames.push(flame);
+        }
+
+        // =============================
+        // GIFT BOXES
+        // =============================
+        function gift(x, z, color) {
+            const g = new THREE.Group();
+            g.position.set(x, .08, z);
+            scene.add(g);
+
+            const m = mat(color);
+
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(.8, .7, .8), m
+            );
+            base.position.y = .38;
+            g.add(base);
+
+            const ribbon1 = new THREE.Mesh(
+                new THREE.BoxGeometry(.12, .73, .82), gold
+            );
+            ribbon1.position.y = .38;
+            g.add(ribbon1);
+
+            const ribbon2 = new THREE.Mesh(
+                new THREE.BoxGeometry(.82, .73, .12), gold
+            );
+            ribbon2.position.y = .38;
+            g.add(ribbon2);
+
+            const lid = new THREE.Mesh(
+                new THREE.BoxGeometry(.9, .13, .9), m
+            );
+            lid.position.y = .79;
+            g.add(lid);
+
+            const bow = ball(.13, gold, 0, .9, 0);
+            bow.scale.set(1.5, .7, .7);
+            g.add(bow);
+        }
+
+        gift(-2.4, 1.6, 0x774552);
+        gift(-2.9, 2.3, 0x46536a);
+        gift(2.4, 2.3, 0x806047);
+
+        // =============================
+        // ROSE ARRANGEMENT
+        // =============================
+        const vaseX = 1.55;
+        const vaseZ = 1.25;
+
+        cyl(.22, .32, .55, mat(0x9c817a, .35), vaseX, 1.57, vaseZ);
+        cyl(.15, .15, .07, gold, vaseX, 1.88, vaseZ);
+
+        const roseColors = [
+            0x8b354b, 0xb65368, 0xc78b91,
+            0x9d5369, 0x713044, 0xd29b94
+        ];
+
+        function makeRose(x, y, z, color) {
+            const m = mat(color, .55);
+
+            for (let i = 0; i < 8; i++) {
+                const a = i / 8 * Math.PI * 2;
+                ball(.105, m,
+                    x + Math.cos(a) * .105, y, z + Math.sin(a) * .105
+                ).scale.set(1.2, .65, .9);
+            }
+
+            for (let i = 0; i < 5; i++) {
+                const a = i / 5 * Math.PI * 2;
+                ball(.075, m,
+                    x + Math.cos(a) * .05, y + .055, z + Math.sin(a) * .05
+                );
+            }
+
+            ball(.045, mat(0x50232d), x, y + .09, z);
+        }
+
+        const rosePositions = [
+            [-.38, 2.72, -.04],
+            [-.22, 2.98, .04],
+            [0, 2.8, -.08],
+            [.22, 2.98, .04],
+            [.4, 2.72, -.04],
+            [0, 3.12, 0]
+        ];
+
+        rosePositions.forEach((p, i) => {
+            const [dx, y, dz] = p;
+            const x = vaseX + dx;
+            const z = vaseZ + dz;
+
+            cyl(.018, .025, y - 1.88,
+                mat(0x354d36), x, (y + 1.88) / 2, z, 10);
+
+            makeRose(x, y, z, roseColors[i]);
+
+            const leaf = ball(.12, mat(0x4d6948), x - .1, 2.18, z + .05);
+            leaf.scale.set(1.7, .35, .7);
+        });
+
+        // VASE FINISH
+        cyl(.28, .4, .48, mat(0xd1b9a2), vaseX, 1.88, vaseZ).scale.z = .85;
+        cyl(.3, .3, .055, mat(0x8a4b5b), vaseX, 1.75, vaseZ).scale.z = .86;
+
+        // =============================
+        // TABLE DECORATIONS
+        // =============================
+
+        // Dessert plate
+        cyl(.36, .36, .045, mat(0xe1d1bd), -1.55, 1.31, 1.35);
+        cyl(.22, .24, .2, mat(0x78434c), -1.55, 1.43, 1.35);
+        cyl(.23, .23, .045, cream, -1.55, 1.55, 1.35);
+        ball(.045, mat(0x43262a), -1.55, 1.61, 1.35);
+
+        // Glass
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xe6c9a7,
+            transparent: true,
+            opacity: .45,
+            roughness: .08,
+            transmission: .5
+        });
+
+        cyl(.13, .16, .4, glassMat, 1, 1.49, 2.15, 24);
+        cyl(.115, .115, .025, mat(0x9d5b46), 1, 1.58, 2.15, 24);
+
+        // Teapot
+        const pot = ball(.25, mat(0x55404a), -1, 1.55, .55);
+        pot.scale.set(1.2, .85, 1);
+
+        ball(.065, gold, -1, 1.79, .55);
+        cyl(.055, .1, .32, mat(0x55404a), -1.32, 1.62, .55).rotation.z = -Math.PI / 2.5;
+
+        // Book
+        const book = box(.75, .09, .55, mat(0x633f4b), -.05, 1.35, 2.15);
+        book.rotation.y = -.15;
+
+        const pages = box(.67, .025, .47, mat(0xe6d9c6), -.05, 1.405, 2.15);
+        pages.rotation.y = -.15;
+
+        cyl(.018, .018, .5, gold, .5, 1.43, 2.15, 8).rotation.z = Math.PI / 2.2;
+
+        // Sweets
+        for (let i = 0; i < 5; i++) {
+            const sweet = ball(
+                .075,
+                mat([0x76505b, 0xb18b65, 0xb77c82][i % 3]),
+                .5 + Math.random() * .3,
+                1.37,
+                1.5 + Math.random() * .3
+            );
+            sweet.scale.set(1.2, .7, .8);
+        }
+
+        // Candle
+        cyl(.075, .075, .1, gold, .9, 1.34, .55);
+        cyl(.022, .022, .25, cream, .9, 1.5, .55, 8);
+
+        const littleFlame = ball(.04, mat(0xffb347), .9, 1.65, .55);
+        littleFlame.material.emissive = new THREE.Color(0xff7b22);
+        littleFlame.material.emissiveIntensity = 1.4;
+
+        // =============================
+        // PLANT
+        // =============================
+        cyl(.28, .22, .45, mat(0x76564a), 5.7, .25, -3.7);
+
+        for (let i = 0; i < 9; i++) {
+            const a = i / 9 * Math.PI * 2;
+            const leaf = ball(
+                .22, green,
+                5.7 + Math.cos(a) * .35,
+                1.05 + Math.random() * .5,
+                -3.7 + Math.sin(a) * .35
+            );
+            leaf.scale.set(.7, 1.7, .5);
+        }
+
+        // =============================
+        // CATS
+        // =============================
+        const cats = [];
+
+        const catMaterials = [
+            {
+                fur: mat(0x292832),
+                belly: mat(0x77717a),
+                eye: mat(0xf0c875)
+            },
+            {
+                fur: mat(0xc6a98c),
+                belly: mat(0xf0dfc9),
+                eye: mat(0x8b9b73)
+            }
+        ];
+
+        function makeCat(x, z, scale, colors) {
+            const cat = new THREE.Group();
+            cat.position.set(x, 0, z);
+            cat.scale.setScalar(scale);
+            scene.add(cat);
+
+            function catBall(r, m, x, y, z, sx = 1, sy = 1, sz = 1) {
+                const o = new THREE.Mesh(
+                    new THREE.SphereGeometry(r, 18, 14), m
+                );
+                o.position.set(x, y, z);
+                o.scale.set(sx, sy, sz);
+                o.castShadow = true;
+                cat.add(o);
+                return o;
+            }
+
+            // Body
+            catBall(.48, colors.fur, 0, .55, 0, 1.15, .85, 1.45);
+            catBall(.3, colors.belly, 0, .48, .35, .85, 1.05, .65);
+
+            // Head
+            catBall(.38, colors.fur, 0, 1.05, .52, 1, 1, .9);
+
+            // Ears, eyes, nose, whiskers
+            for (const side of [-1, 1]) {
+                const ear = new THREE.Mesh(
+                    new THREE.ConeGeometry(.16, .38, 4),
+                    colors.fur
+                );
+                ear.position.set(side * .24, 1.38, .52);
+                ear.rotation.z = side * -.16;
+                ear.castShadow = true;
+                cat.add(ear);
+
+                const inner = new THREE.Mesh(
+                    new THREE.ConeGeometry(.085, .23, 4),
+                    mat(0xb77e83)
+                );
+                inner.position.set(side * .24, 1.38, .61);
+                inner.rotation.z = side * -.16;
+                cat.add(inner);
+
+                catBall(.045, colors.eye, side * .14, 1.1, .85, .8, 1, .5);
+                catBall(.018, mat(0x17151b), side * .14, 1.1, .89, .8, 1, .5);
+
+                for (let i = 0; i < 2; i++) {
+                    const whisker = new THREE.Mesh(
+                        new THREE.CylinderGeometry(.006, .006, .3, 6),
+                        mat(0xd7c9b8)
+                    );
+                    whisker.position.set(side * .2, .98 - i * .07, .85);
+                    whisker.rotation.z = side * .9;
+                    cat.add(whisker);
+                }
+            }
+
+            catBall(.045, mat(0xb97882), 0, .99, .91, 1, .7, .7);
+
+            // Four legs
+            cat.userData.legs = [];
+
+            for (const side of [-1, 1]) {
+                for (const front of [-1, 1]) {
+                    const leg = new THREE.Group();
+                    leg.position.set(side * .25, .35, front * .34 + .12);
+
+                    const paw = new THREE.Mesh(
+                        new THREE.SphereGeometry(.13, 16, 12),
+                        colors.fur
+                    );
+                    paw.scale.set(.9, 1.5, .9);
+                    paw.position.y = -.15;
+                    paw.castShadow = true;
+
+                    leg.add(paw);
+                    cat.add(leg);
+                    cat.userData.legs.push(leg);
+                }
+            }
+
+            // Tail
+            const points = [
+                new THREE.Vector3(0, .5, -.5),
+                new THREE.Vector3(.2, .6, -.85),
+                new THREE.Vector3(.35, 1, -1),
+                new THREE.Vector3(.3, 1.2, -.85)
+            ];
+
+            const tail = new THREE.Mesh(
+                new THREE.TubeGeometry(
+                    new THREE.CatmullRomCurve3(points),
+                    24, .065, 8, false
+                ),
+                colors.fur
+            );
+            tail.castShadow = true;
+            cat.add(tail);
+            cat.userData.tail = tail;
+
+            // Collar
+            const collar = new THREE.Mesh(
+                new THREE.TorusGeometry(.25, .035, 8, 24),
+                gold
+            );
+            collar.position.set(0, .83, .52);
+            collar.rotation.x = Math.PI / 2;
+            cat.add(collar);
+
+            cats.push(cat);
+            return cat;
+        }
+
+        makeCat(3.9, -1.15, .78, catMaterials[0]);
+        makeCat(-3.0, 2.8, .72, catMaterials[1]);
+
+        // CAT ROUTES
+        cats.forEach((cat, i) => {
+            cat.userData.route = i === 0
+                ? [
+                    [3.8, 4.5], [2.5, 5.5], [-1.5, 5.5],
+                    [-3.8, 4.3], [-2, 3.8], [2, 4]
+                ]
+                : [
+                    [-3.5, 3.8], [-2, 5.2], [1, 5.8],
+                    [3.5, 4.8], [2, 3.6], [-1, 3.5]
+                ];
+
+            cat.userData.routeIndex = 0;
+            cat.userData.progress = 0;
+            cat.userData.speed = .65 + i * .12;
+            cat.userData.pause = 1 + Math.random() * 2;
+        });
+
+        // =============================
+        // REAL CAT MEOW AUDIO
+        // =============================
+        const meowAudio = document.getElementById("meowAudio");
+        meowAudio.volume = .9;
+
+        function meow() {
+            meowAudio.pause();
+            meowAudio.currentTime = 0;
+
+            meowAudio.play().catch(() => {
+                showToast("MEOW AUDIO NEEDS INTERNET ♡");
+            });
+        }
+
+        // =============================
+        // HAPPY BIRTHDAY MUSIC
+        // =============================
+        let audioCtx = null;
+        let musicOn = false;
+        let musicTimer = null;
+
+        const notes = [
+            [392, .35], [392, .35], [440, .7], [392, .7], [523.25, .7], [493.88, 1.2],
+            [392, .35], [392, .35], [440, .7], [392, .7], [587.33, .7], [523.25, 1.2],
+            [392, .35], [392, .35], [783.99, .7], [659.25, .7], [523.25, .7], [493.88, .7], [440, 1.2],
+            [698.46, .35], [698.46, .35], [659.25, .7], [523.25, .7], [587.33, .7], [523.25, 1.4]
+        ];
+
+        function playSong() {
+            if (!musicOn || !audioCtx) return;
+
+            let start = audioCtx.currentTime + .1;
+
+            for (const [frequency, duration] of notes) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = "sine";
+                osc.frequency.value = frequency;
+
+                gain.gain.setValueAtTime(0, start);
+                gain.gain.linearRampToValueAtTime(.11, start + .04);
+                gain.gain.setValueAtTime(.11, start + duration - .06);
+                gain.gain.linearRampToValueAtTime(0, start + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(start);
+                osc.stop(start + duration);
+
+                start += duration + .06;
+            }
+
+            const total = notes.reduce((s, n) => s + n[1] + .06, 0);
+            musicTimer = setTimeout(playSong, total * 1000);
+        }
+
+        document.getElementById("sound").addEventListener("click", async () => {
+            if (!audioCtx) {
+                audioCtx = new (
+                    window.AudioContext || window.webkitAudioContext
+                )();
+            }
+
+            if (audioCtx.state === "suspended") {
+                await audioCtx.resume();
+            }
+
+            musicOn = !musicOn;
+
+            if (musicOn) {
+                document.getElementById("sound").textContent = "♫ MUSIC: ON";
+                playSong();
+            } else {
+                clearTimeout(musicTimer);
+                document.getElementById("sound").textContent = "♫ MUSIC: OFF";
+            }
+        });
+
+        // =============================
+        // INTRO
+        // =============================
+        document.getElementById("enter").addEventListener("click", () => {
+            const intro = document.getElementById("intro");
+            intro.style.opacity = "0";
+
+            setTimeout(() => {
+                intro.style.display = "none";
+            }, 1500);
+        });
+
+        // =============================
+        // INTERACTIONS
+        // =============================
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        let cakeClicked = false;
+        let lastCatClick = 0;
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            toast.textContent = message;
+            toast.style.opacity = "1";
+
+            clearTimeout(showToast.timer);
+
+            showToast.timer = setTimeout(() => {
+                toast.style.opacity = "0";
+            }, 1400);
+        }
+
+        renderer.domElement.addEventListener("pointerdown", event => {
+            pointer.x = event.clientX / innerWidth * 2 - 1;
+            pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+
+            // CLICK CAT
+            for (const cat of cats) {
+                const hits = raycaster.intersectObject(cat, true);
+
+                if (hits.length) {
+                    if (Date.now() - lastCatClick > 600) {
+                        lastCatClick = Date.now();
+                        meow();
+                        showToast("MEOW! ♡");
+                    }
+                    return;
+                }
+            }
+
+            // CLICK CAKE
+            const cakeHits = raycaster.intersectObject(cake, true);
+
+            if (cakeHits.length && !cakeClicked) {
+                cakeClicked = true;
+
+                flames.forEach(f => f.visible = false);
+
+                tableLight.intensity = 4;
+
+                document.getElementById("message").style.opacity = "1";
+                document.getElementById("hint").textContent =
+                    "MAKE A WISH, NAHYA. THIS NIGHT IS YOURS.";
+            }
+        });
+
+        // =============================
+        // CONFETTI
+        // =============================
+        const confetti = [];
+        const confettiMaterials = [
+            mat(0xc69a65),
+            mat(0x987181),
+            mat(0x697c92)
+        ];
+
+        for (let i = 0; i < 55; i++) {
+            const p = new THREE.Mesh(
+                new THREE.BoxGeometry(.035, .12, .025),
+                confettiMaterials[i % 3]
+            );
+
+            p.position.set(
+                (Math.random() - .5) * 10,
+                Math.random() * 5,
+                (Math.random() - .5) * 7
+            );
+
+            scene.add(p);
+            confetti.push(p);
+        }
+
+        // =============================
+        // CAMERA MOVEMENT
+        // =============================
+        let targetX = 0;
+        let targetY = 0;
+
+        window.addEventListener("pointermove", e => {
+            targetX = (e.clientX / innerWidth - .5) * .6;
+            targetY = (e.clientY / innerHeight - .5) * .2;
+        });
+
+        // =============================
+        // ANIMATION
+        // =============================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), .04);
+            const t = clock.elapsedTime;
+
+            cake.rotation.y = Math.sin(t * .3) * .02;
+
+            // CANDLE FLAMES
+            flames.forEach((f, i) => {
+                if (f.visible) {
+                    f.scale.y = 1.4 + Math.sin(t * 12 + i) * .25;
+                    f.rotation.z = Math.sin(t * 8 + i) * .15;
+                }
+            });
+
+            littleFlame.scale.y = 1.2 + Math.sin(t * 10) * .2;
+
+            // WALKING CATS
+            cats.forEach((cat, i) => {
+                const route = cat.userData.route;
+                const index = cat.userData.routeIndex;
+                const next = (index + 1) % route.length;
+
+                const current = route[index];
+                const destination = route[next];
+
+                if (cat.userData.pause > 0) {
+                    cat.userData.pause -= dt;
+                    cat.position.y = .015 + Math.sin(t * 2 + i) * .018;
+
+                    cat.userData.legs.forEach(leg => {
+                        leg.rotation.x = THREE.MathUtils.lerp(
+                            leg.rotation.x, 0, dt * 5
+                        );
+                    });
+
+                } else {
+                    cat.userData.progress += dt * cat.userData.speed;
+
+                    const distance = Math.hypot(
+                        destination[0] - current[0],
+                        destination[1] - current[1]
+                    );
+
+                    const progress = Math.min(
+                        cat.userData.progress / distance, 1
+                    );
+
+                    const smooth = progress * progress * (3 - 2 * progress);
+
+                    cat.position.x = THREE.MathUtils.lerp(
+                        current[0], destination[0], smooth
+                    );
+
+                    cat.position.z = THREE.MathUtils.lerp(
+                        current[1], destination[1], smooth
+                    );
+
+                    cat.position.y = .025 + Math.abs(Math.sin(t * 10 + i)) * .035;
+
+                    const dx = destination[0] - current[0];
+                    const dz = destination[1] - current[1];
+
+                    cat.rotation.y = Math.atan2(dx, dz);
+
+                    cat.userData.legs.forEach((leg, j) => {
+                        const phase = t * 11 + (j % 2) * Math.PI + (j > 1 ? Math.PI : 0);
+                        leg.rotation.x = Math.sin(phase) * .48;
+                    });
+
+                    cat.userData.tail.rotation.x = Math.sin(t * 3 + i) * .2;
+                    cat.userData.tail.rotation.z = Math.sin(t * 2 + i) * .12;
+
+                    if (progress >= 1) {
+                        cat.userData.routeIndex = next;
+                        cat.userData.progress = 0;
+                        cat.userData.pause = 1.2 + Math.random() * 2.5;
+                    }
+                }
+            });
+
+            // CONFETTI
+            confetti.forEach((p, i) => {
+                p.position.y -= .002 + (i % 4) * .001;
+                p.rotation.x += .01;
+                p.rotation.z += .008;
+
+                if (p.position.y < .1) {
+                    p.position.y = 5;
+                }
+            });
+
+            // CAMERA
+            camera.position.x += (targetX - camera.position.x) * .012;
+            camera.position.y += (4.3 + targetY - camera.position.y) * .012;
+            camera.lookAt(0, 2.1, -.5);
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // =============================
+        // RESPONSIVE
+        // =============================
+        window.addEventListener("resize", () => {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth, innerHeight);
+        });
+
+    </script>
+</body>
+
+</html>
